@@ -10,31 +10,65 @@ import {
 
 export const data = new SlashCommandBuilder()
   .setName("say")
-  .setDescription("Send a message to a server channel")
+  .setDescription("Send a message to a channel or someone's DM")
   .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM)
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
   .addStringOption((o) =>
     o.setName("message").setDescription("The message to send").setRequired(true)
   )
+  .addUserOption((o) =>
+    o
+      .setName("user")
+      .setDescription("Send to this person's DM instead of a channel")
+      .setRequired(false)
+  )
   .addChannelOption((o) =>
     o
       .setName("channel")
-      .setDescription("Channel to send to (defaults to current channel in a server)")
+      .setDescription("Server channel to send to (defaults to current channel)")
       .addChannelTypes(ChannelType.GuildText)
       .setRequired(false)
   )
   .addStringOption((o) =>
     o
       .setName("channel-id")
-      .setDescription("Channel ID to send to — use this when running the command from a DM")
+      .setDescription("Channel ID — use this when running the command from a DM")
       .setRequired(false)
   )
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages);
 
 export async function execute(interaction: ChatInputCommandInteraction) {
   const message = interaction.options.getString("message", true);
-  const inGuild = interaction.inGuild();
+  const targetUser = interaction.options.getUser("user");
 
+  // ── DM to a user ──────────────────────────────────────────────────────────
+  if (targetUser) {
+    if (targetUser.bot) {
+      await interaction.reply({ content: "❌ You can't DM other bots.", ephemeral: true });
+      return;
+    }
+    if (targetUser.id === interaction.client.user?.id) {
+      await interaction.reply({ content: "❌ I can't DM myself!", ephemeral: true });
+      return;
+    }
+    try {
+      const dmChannel = await targetUser.createDM();
+      await dmChannel.send(message);
+      await interaction.reply({
+        content: `✅ Message sent to **${targetUser.tag}**'s DM!`,
+        ephemeral: true,
+      });
+    } catch {
+      await interaction.reply({
+        content: `❌ Couldn't DM **${targetUser.tag}** — they may have DMs disabled or blocked the bot.`,
+        ephemeral: true,
+      });
+    }
+    return;
+  }
+
+  // ── Send to a channel ─────────────────────────────────────────────────────
+  const inGuild = interaction.inGuild();
   const pickedChannel = interaction.options.getChannel("channel") as TextChannel | null;
   const channelIdRaw = interaction.options.getString("channel-id");
 
@@ -52,14 +86,17 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       }
       targetChannel = fetched as TextChannel;
     } catch {
-      await interaction.reply({ content: "❌ Couldn't find a channel with that ID. Make sure it's correct.", ephemeral: true });
+      await interaction.reply({ content: "❌ Couldn't find a channel with that ID.", ephemeral: true });
       return;
     }
   } else if (inGuild && interaction.channel?.isTextBased()) {
     targetChannel = interaction.channel as TextChannel;
   } else {
     await interaction.reply({
-      content: "❌ You're using this from a DM — provide a **channel-id** so I know where to send the message.\n\nTo get a channel ID: right-click any channel in your server → **Copy Channel ID** (requires Developer Mode in Discord settings).",
+      content:
+        "❌ Tell me where to send it!\n\n" +
+        "• **To a person's DM:** add the `user` option\n" +
+        "• **To a channel from a DM:** add the `channel-id` option (right-click a channel → Copy Channel ID)",
       ephemeral: true,
     });
     return;
@@ -67,14 +104,14 @@ export async function execute(interaction: ChatInputCommandInteraction) {
 
   try {
     await targetChannel.send(message);
-    const isSameChannel = targetChannel.id === interaction.channelId;
+    const isSame = targetChannel.id === interaction.channelId;
     await interaction.reply({
-      content: isSameChannel ? "✅ Message sent!" : `✅ Message sent to <#${targetChannel.id}>!`,
+      content: isSame ? "✅ Message sent!" : `✅ Message sent to <#${targetChannel.id}>!`,
       ephemeral: true,
     });
   } catch {
     await interaction.reply({
-      content: `❌ Couldn't send to <#${targetChannel.id}> — make sure I have permission to post there.`,
+      content: `❌ Couldn't send to <#${targetChannel.id}> — check my permissions there.`,
       ephemeral: true,
     });
   }
