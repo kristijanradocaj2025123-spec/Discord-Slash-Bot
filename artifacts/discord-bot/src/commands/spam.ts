@@ -73,25 +73,31 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const delaySec = interaction.options.getNumber("delay") ?? 1;
   const delayMs = Math.max(0, Math.round(delaySec * 1000));
 
-  // Determine send strategy:
-  // 1) channel.send() — works in guild channels and bot DMs (no expiry)
-  // 2) interaction.followUp() — works in ANY context including user-to-user DMs
-  //    via UserInstall, but Discord interaction tokens expire after 15 minutes.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ch = interaction.channel as any;
   const canChannelSend = ch && typeof ch.send === "function";
 
-  let sendMsg: () => Promise<void>;
+  // Track current send strategy — starts as channel.send or followUp,
+  // automatically falls back to bot-DM when the interaction token expires (15 min).
+  let useFollowUp = !canChannelSend;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let fallbackDm: any = null;
 
-  if (canChannelSend) {
-    sendMsg = async () => { await ch.send(message); };
-  } else {
-    // UserInstall context — channel is inaccessible to the bot, so use followUp
-    // which Discord routes back to the originating DM/channel.
-    sendMsg = async () => {
+  const sendMsg = async () => {
+    if (!useFollowUp) {
+      await ch.send(message);
+      return;
+    }
+    try {
       await interaction.followUp({ content: message, ephemeral: false });
-    };
-  }
+    } catch {
+      // Interaction token expired — switch to bot-DM fallback forever
+      if (!fallbackDm) {
+        fallbackDm = await interaction.user.createDM();
+      }
+      await fallbackDm.send(message);
+    }
+  };
 
   const session = { interval: null as unknown as NodeJS.Timeout, count: 0, stopped: false };
 
