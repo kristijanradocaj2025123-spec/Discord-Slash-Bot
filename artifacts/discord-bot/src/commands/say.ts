@@ -7,37 +7,30 @@ import {
 
 export const data = new SlashCommandBuilder()
   .setName("say")
-  .setDescription("Send a message to someone's DM")
+  .setDescription("Send a message in the current channel or DM")
   .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
-  .addUserOption((o) =>
-    o.setName("user").setDescription("Who to send the message to").setRequired(true)
-  )
   .addStringOption((o) =>
     o.setName("message").setDescription("The message to send").setRequired(true)
   );
 
 export async function execute(interaction: ChatInputCommandInteraction) {
-  const target = interaction.options.getUser("user", true);
   const message = interaction.options.getString("message", true);
 
-  if (target.bot) {
-    await interaction.reply({ content: "❌ Can't DM bots.", ephemeral: true });
-    return;
-  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ch = interaction.channel as any;
 
-  if (target.id === interaction.client.user?.id) {
-    await interaction.reply({ content: "❌ I can't DM myself!", ephemeral: true });
+  if (!ch || typeof ch.send !== "function") {
+    await interaction.reply({ content: "❌ Can't send here.", ephemeral: true });
     return;
   }
 
   try {
-    const dmChannel = await target.createDM();
-    await dmChannel.send(message);
-    await interaction.reply({ content: `✅ Sent to **${target.tag}**!`, ephemeral: true });
+    await ch.send(message);
+    await interaction.reply({ content: "✅ Sent!", ephemeral: true });
   } catch {
     await interaction.reply({
-      content: `❌ Couldn't DM **${target.tag}** — they may have DMs disabled or blocked the bot.`,
+      content: "❌ Failed to send — Discord may not allow the bot to write in this chat.",
       ephemeral: true,
     });
   }
