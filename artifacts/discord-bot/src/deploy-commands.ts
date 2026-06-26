@@ -12,27 +12,28 @@ import * as dm from "./commands/dm.js";
 const rest = new REST().setToken(config.token);
 
 const allCommands = [ping, hello, serverinfo, userinfo, roll, poll, say, dm];
-const globalCommands = [say, dm];
 
-// --- Guild commands (instant, all commands) ---
-console.log(`\n🏠 Registering ${allCommands.length} guild commands (instant)...`);
+// Register all commands globally with UserInstall support so they work
+// in any server, any DM, and group chats — wherever the user is.
+console.log(`\n🌐 Registering ${allCommands.length} global commands (UserInstall + GuildInstall)...`);
+const globalData = await rest.put(
+  Routes.applicationCommands(config.clientId),
+  { body: allCommands.map((c) => c.data.toJSON()) }
+) as unknown[];
+console.log(`✅ ${globalData.length} global commands registered.\n`);
+
+// Also register to the dev guild for instant availability during development.
+console.log(`🏠 Registering ${allCommands.length} guild commands (instant dev updates)...`);
 const guildData = await rest.put(
   Routes.applicationGuildCommands(config.clientId, config.guildId),
   { body: allCommands.map((c) => c.data.toJSON()) }
 ) as unknown[];
-console.log(`✅ ${guildData.length} guild commands registered.`);
+console.log(`✅ ${guildData.length} guild commands registered.\n`);
 
-// --- Global commands (DM-enabled, propagates within ~1 hour) ---
-console.log(`\n🌐 Registering ${globalCommands.length} global commands for DM access...`);
-const globalData = await rest.put(
-  Routes.applicationCommands(config.clientId),
-  { body: globalCommands.map((c) => c.data.toJSON()) }
-) as unknown[];
-console.log(`✅ ${globalData.length} global commands registered (active in DMs within ~1 hour).`);
-
-console.log("\n📋 Command list:");
+console.log("📋 Commands:");
 for (const cmd of allCommands) {
-  const isGlobal = globalCommands.includes(cmd as typeof say);
-  const tag = isGlobal ? "guild + global" : "guild only";
-  console.log(`  /${cmd.data.name} [${tag}] — ${(cmd.data as { description: string }).description}`);
+  console.log(`  /${cmd.data.name} — ${(cmd.data as { description: string }).description}`);
 }
+console.log("\n⏱  Global commands propagate to all servers/DMs within ~1 hour.");
+console.log("👤 To use in other servers/DMs: authorize the bot for your account at:");
+console.log(`   https://discord.com/oauth2/authorize?client_id=${config.clientId}&integration_type=1&scope=applications.commands`);

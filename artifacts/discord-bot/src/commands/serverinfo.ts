@@ -1,13 +1,21 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
+import {
+  SlashCommandBuilder,
+  ChatInputCommandInteraction,
+  EmbedBuilder,
+  InteractionContextType,
+  ApplicationIntegrationType,
+} from "discord.js";
 
 export const data = new SlashCommandBuilder()
   .setName("serverinfo")
-  .setDescription("Shows information about this server");
+  .setDescription("Shows information about the current server")
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall);
 
 export async function execute(interaction: ChatInputCommandInteraction) {
   const guild = interaction.guild;
   if (!guild) {
-    await interaction.reply({ content: "This command can only be used in a server.", ephemeral: true });
+    await interaction.reply({ content: "❌ This command only works inside a server.", ephemeral: true });
     return;
   }
 

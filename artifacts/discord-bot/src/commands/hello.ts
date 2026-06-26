@@ -1,8 +1,15 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction } from "discord.js";
+import {
+  SlashCommandBuilder,
+  ChatInputCommandInteraction,
+  InteractionContextType,
+  ApplicationIntegrationType,
+} from "discord.js";
 
 export const data = new SlashCommandBuilder()
   .setName("hello")
   .setDescription("Says hello to you or another user")
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addUserOption((option) =>
     option.setName("user").setDescription("The user to greet (defaults to you)").setRequired(false)
   );

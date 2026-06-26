@@ -1,10 +1,18 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
+import {
+  SlashCommandBuilder,
+  ChatInputCommandInteraction,
+  EmbedBuilder,
+  InteractionContextType,
+  ApplicationIntegrationType,
+} from "discord.js";
 
 const NUMBER_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"];
 
 export const data = new SlashCommandBuilder()
   .setName("poll")
   .setDescription("Create a poll with up to 5 options")
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addStringOption((o) => o.setName("question").setDescription("The poll question").setRequired(true))
   .addStringOption((o) => o.setName("option1").setDescription("First option").setRequired(true))
   .addStringOption((o) => o.setName("option2").setDescription("Second option").setRequired(true))

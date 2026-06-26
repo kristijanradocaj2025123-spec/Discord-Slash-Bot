@@ -1,8 +1,16 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, EmbedBuilder } from "discord.js";
+import {
+  SlashCommandBuilder,
+  ChatInputCommandInteraction,
+  EmbedBuilder,
+  InteractionContextType,
+  ApplicationIntegrationType,
+} from "discord.js";
 
 export const data = new SlashCommandBuilder()
   .setName("userinfo")
   .setDescription("Shows information about a user")
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addUserOption((option) =>
     option.setName("user").setDescription("The user to look up (defaults to you)").setRequired(false)
   );
@@ -23,8 +31,16 @@ export async function execute(interaction: ChatInputCommandInteraction) {
 
   if (member) {
     embed.addFields(
-      { name: "📥 Joined Server", value: member.joinedAt ? `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:D>` : "Unknown", inline: true },
-      { name: "🎭 Roles", value: member.roles.cache.filter((r) => r.id !== interaction.guildId).map((r) => r.toString()).join(", ") || "None", inline: false }
+      {
+        name: "📥 Joined Server",
+        value: member.joinedAt ? `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:D>` : "Unknown",
+        inline: true,
+      },
+      {
+        name: "🎭 Roles",
+        value: member.roles.cache.filter((r) => r.id !== interaction.guildId).map((r) => r.toString()).join(", ") || "None",
+        inline: false,
+      }
     );
     if (member.nickname) {
       embed.addFields({ name: "🏷️ Nickname", value: member.nickname, inline: true });

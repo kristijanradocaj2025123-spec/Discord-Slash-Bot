@@ -1,8 +1,15 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction } from "discord.js";
+import {
+  SlashCommandBuilder,
+  ChatInputCommandInteraction,
+  InteractionContextType,
+  ApplicationIntegrationType,
+} from "discord.js";
 
 export const data = new SlashCommandBuilder()
   .setName("roll")
   .setDescription("Roll dice using standard dice notation (e.g. 2d6, 1d20)")
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addStringOption((option) =>
     option.setName("dice").setDescription("Dice notation like 1d6, 2d10 (default: 1d6)").setRequired(false)
   );

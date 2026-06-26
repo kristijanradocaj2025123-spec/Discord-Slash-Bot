@@ -1,7 +1,6 @@
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
-  PermissionFlagsBits,
   TextChannel,
   ChannelType,
   InteractionContextType,
@@ -11,31 +10,30 @@ import {
 export const data = new SlashCommandBuilder()
   .setName("say")
   .setDescription("Send a message to a channel or someone's DM")
-  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM)
-  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addStringOption((o) =>
     o.setName("message").setDescription("The message to send").setRequired(true)
   )
   .addUserOption((o) =>
     o
       .setName("user")
-      .setDescription("Send to this person's DM instead of a channel")
+      .setDescription("Send to this person's DM")
       .setRequired(false)
   )
   .addChannelOption((o) =>
     o
       .setName("channel")
-      .setDescription("Server channel to send to (defaults to current channel)")
+      .setDescription("Server channel to send to (defaults to current channel in a server)")
       .addChannelTypes(ChannelType.GuildText)
       .setRequired(false)
   )
   .addStringOption((o) =>
     o
       .setName("channel-id")
-      .setDescription("Channel ID — use this when running the command from a DM")
+      .setDescription("Channel ID — paste one when running this command outside that server")
       .setRequired(false)
-  )
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages);
+  );
 
 export async function execute(interaction: ChatInputCommandInteraction) {
   const message = interaction.options.getString("message", true);
@@ -96,7 +94,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       content:
         "❌ Tell me where to send it!\n\n" +
         "• **To a person's DM:** add the `user` option\n" +
-        "• **To a channel from a DM:** add the `channel-id` option (right-click a channel → Copy Channel ID)",
+        "• **To a specific channel:** add the `channel` or `channel-id` option",
       ephemeral: true,
     });
     return;

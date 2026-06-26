@@ -1,7 +1,6 @@
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
-  PermissionFlagsBits,
   InteractionContextType,
   ApplicationIntegrationType,
 } from "discord.js";
@@ -9,15 +8,14 @@ import {
 export const data = new SlashCommandBuilder()
   .setName("dm")
   .setDescription("Send a direct message to a user")
-  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM)
-  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
+  .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addUserOption((o) =>
     o.setName("user").setDescription("The user to DM").setRequired(true)
   )
   .addStringOption((o) =>
     o.setName("message").setDescription("The message to send").setRequired(true)
-  )
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages);
+  );
 
 export async function execute(interaction: ChatInputCommandInteraction) {
   const target = interaction.options.getUser("user", true);
@@ -33,20 +31,16 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  const origin = interaction.guild?.name ?? "a DM with the bot";
-
   try {
     const dmChannel = await target.createDM();
-    await dmChannel.send(
-      `📨 **Message from ${interaction.user.tag}** (via ${origin}):\n\n${message}`
-    );
+    await dmChannel.send(message);
     await interaction.reply({
       content: `✅ DM sent to **${target.tag}**!`,
       ephemeral: true,
     });
   } catch {
     await interaction.reply({
-      content: `❌ Couldn't DM **${target.tag}** — they may have DMs disabled or have blocked the bot.`,
+      content: `❌ Couldn't DM **${target.tag}** — they may have DMs disabled or blocked the bot.`,
       ephemeral: true,
     });
   }
