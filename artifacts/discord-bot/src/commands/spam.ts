@@ -7,12 +7,11 @@ import {
 } from "discord.js";
 import { spamSessions } from "../spam-sessions.js";
 
-// Permanent error codes that mean we should stop spamming
 const FATAL_CODES = new Set([
   50001, // Missing access
   50013, // Missing permissions
   10003, // Unknown channel
-  50007, // Cannot send messages to this user (DMs closed)
+  50007, // Cannot send messages to this user
 ]);
 
 function isFatal(err: unknown): boolean {
@@ -47,7 +46,7 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: ChatInputCommandInteraction) {
   const sub = interaction.options.getSubcommand();
 
-  // ── STOP ─────────────────────────────────────────────────────────────────
+  // ── STOP ──────────────────────────────────────────────────────────────────
   if (sub === "stop") {
     const session = spamSessions.get(interaction.user.id);
     if (!session) {
@@ -64,7 +63,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  // ── START ─────────────────────────────────────────────────────────────────
+  // ── START ──────────────────────────────────────────────────────────────────
   if (spamSessions.has(interaction.user.id)) {
     await interaction.reply({ content: "❌ Već spamuje. Prvo /spam stop.", ephemeral: true });
     return;
@@ -74,45 +73,54 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const delaySec = interaction.options.getNumber("delay") ?? 1;
   const delayMs = Math.max(0, Math.round(delaySec * 1000));
 
-  // Try to use the exact channel where the command was typed.
+  // Determine send strategy:
+  // 1) channel.send() — works in guild channels and bot DMs (no expiry)
+  // 2) interaction.followUp() — works in ANY context including user-to-user DMs
+  //    via UserInstall, but Discord interaction tokens expire after 15 minutes.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ch = interaction.channel as any;
-  if (!ch || typeof ch.send !== "function") {
-    await interaction.reply({ content: "❌ Ne mogu slati poruke ovdje.", ephemeral: true });
-    return;
+  const canChannelSend = ch && typeof ch.send === "function";
+
+  let sendMsg: () => Promise<void>;
+
+  if (canChannelSend) {
+    sendMsg = async () => { await ch.send(message); };
+  } else {
+    // UserInstall context — channel is inaccessible to the bot, so use followUp
+    // which Discord routes back to the originating DM/channel.
+    sendMsg = async () => {
+      await interaction.followUp({ content: message, ephemeral: false });
+    };
   }
 
   const session = { interval: null as unknown as NodeJS.Timeout, count: 0, stopped: false };
 
-  const send = async () => {
+  const tick = async () => {
+    if (session.stopped) return;
     try {
-      await ch.send(message);
+      await sendMsg();
       session.count++;
     } catch (err) {
-      // Only kill the session for permanent errors — rate limits are handled
-      // automatically by discord.js and should NOT stop the loop.
       if (isFatal(err)) {
         session.stopped = true;
         clearInterval(session.interval);
         spamSessions.delete(interaction.user.id);
       }
-      // transient / rate-limit errors: skip and try again next tick
+      // rate limits and transient errors — skip, try next tick
     }
   };
 
   if (delayMs === 0) {
-    // Async loop — discord.js auto-waits on rate limits so this runs as fast
-    // as Discord allows without ever stopping early.
     const loop = async () => {
       while (!session.stopped) {
-        await send();
+        await tick();
       }
     };
     session.interval = setInterval(() => {}, 2_147_483_647);
     spamSessions.set(interaction.user.id, session);
     loop();
   } else {
-    session.interval = setInterval(send, delayMs);
+    session.interval = setInterval(tick, delayMs);
     spamSessions.set(interaction.user.id, session);
   }
 
