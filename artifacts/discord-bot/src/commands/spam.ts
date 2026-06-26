@@ -79,7 +79,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   let targetLabel: string;
 
   if (targetUser) {
-    // Spam someone's DM with the bot
+    // Spam a specific user's bot-DM
     if (targetUser.bot) {
       await interaction.reply({ content: "❌ Can't DM bots.", ephemeral: true });
       return;
@@ -91,17 +91,19 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       await interaction.reply({ content: `❌ Couldn't open a DM with **${targetUser.tag}**.`, ephemeral: true });
       return;
     }
-  } else if (interaction.inGuild() && interaction.channel && typeof (interaction.channel as SendableChannel).send === "function") {
-    // Spam the current guild channel
-    channel = interaction.channel as SendableChannel;
-    targetLabel = `<#${interaction.channelId}>`;
   } else {
-    // Outside a guild with no user — spam bot's DM with the command sender
-    try {
-      channel = await interaction.user.createDM();
-      targetLabel = "your DM with the bot";
-    } catch {
-      await interaction.reply({ content: "❌ Couldn't open a DM channel.", ephemeral: true });
+    // Use the channel where the command was typed — works in servers AND
+    // in DMs between users when the app is user-installed.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ch = interaction.channel as any;
+    if (ch && typeof ch.send === "function") {
+      channel = ch as SendableChannel;
+      targetLabel = interaction.inGuild() ? `<#${interaction.channelId}>` : "this DM";
+    } else {
+      await interaction.reply({
+        content: "❌ Can't send messages here. Discord doesn't allow bots to write in this chat.",
+        ephemeral: true,
+      });
       return;
     }
   }
