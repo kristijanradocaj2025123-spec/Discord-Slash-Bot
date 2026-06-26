@@ -1,7 +1,7 @@
 export interface SpamSession {
   interval: NodeJS.Timeout;
-  target: string;
   count: number;
+  stopped: boolean;
 }
 
 export const spamSessions = new Map<string, SpamSession>();

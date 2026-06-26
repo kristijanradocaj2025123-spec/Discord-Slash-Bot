@@ -11,13 +11,9 @@ import { spamSessions } from "../spam-sessions.js";
 
 type SendableChannel = TextChannel | DMChannel | NewsChannel;
 
-const MAX_MESSAGES = 500;
-const MIN_INTERVAL_SEC = 1;
-const MAX_INTERVAL_SEC = 60;
-
 export const data = new SlashCommandBuilder()
   .setName("spam")
-  .setDescription("Start or stop a repeating message in the current channel/DM")
+  .setDescription("Start or stop spamming a message in the current channel or DM")
   .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
   .setIntegrationTypes(ApplicationIntegrationType.GuildInstall, ApplicationIntegrationType.UserInstall)
   .addSubcommand((sub) =>
@@ -25,22 +21,13 @@ export const data = new SlashCommandBuilder()
       .setName("start")
       .setDescription("Start spamming a message here")
       .addStringOption((o) =>
-        o.setName("message").setDescription("The message to repeat").setRequired(true)
+        o.setName("message").setDescription("The message to spam").setRequired(true)
       )
-      .addIntegerOption((o) =>
+      .addNumberOption((o) =>
         o
-          .setName("interval")
-          .setDescription(`Seconds between each message (${MIN_INTERVAL_SEC}–${MAX_INTERVAL_SEC}, default: 2)`)
-          .setMinValue(MIN_INTERVAL_SEC)
-          .setMaxValue(MAX_INTERVAL_SEC)
-          .setRequired(false)
-      )
-      .addIntegerOption((o) =>
-        o
-          .setName("limit")
-          .setDescription(`Max messages before auto-stopping (1–${MAX_MESSAGES}, default: no limit)`)
-          .setMinValue(1)
-          .setMaxValue(MAX_MESSAGES)
+          .setName("delay")
+          .setDescription("Seconds between each message (0 = as fast as possible, default: 1)")
+          .setMinValue(0)
           .setRequired(false)
       )
   )
@@ -51,25 +38,27 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: ChatInputCommandInteraction) {
   const sub = interaction.options.getSubcommand();
 
+  // ── STOP ─────────────────────────────────────────────────────────────────
   if (sub === "stop") {
     const session = spamSessions.get(interaction.user.id);
     if (!session) {
       await interaction.reply({ content: "❌ You don't have an active spam session.", ephemeral: true });
       return;
     }
+    session.stopped = true;
     clearInterval(session.interval);
     spamSessions.delete(interaction.user.id);
     await interaction.reply({
-      content: `🛑 Spam stopped. Sent **${session.count}** message${session.count !== 1 ? "s" : ""}.`,
+      content: `🛑 Stopped! Sent **${session.count}** message${session.count !== 1 ? "s" : ""}.`,
       ephemeral: true,
     });
     return;
   }
 
-  // start
+  // ── START ─────────────────────────────────────────────────────────────────
   if (spamSessions.has(interaction.user.id)) {
     await interaction.reply({
-      content: "❌ You already have a spam session running. Use `/spam stop` first.",
+      content: "❌ Already spamming. Use `/spam stop` first.",
       ephemeral: true,
     });
     return;
@@ -82,40 +71,52 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   }
 
   const message = interaction.options.getString("message", true);
-  const intervalSec = interaction.options.getInteger("interval") ?? 2;
-  const limit = interaction.options.getInteger("limit") ?? null;
+  const delaySec = interaction.options.getNumber("delay") ?? 1;
+  const delayMs = Math.max(0, Math.round(delaySec * 1000));
 
-  const session = { interval: null as unknown as NodeJS.Timeout, target: "", count: 0 };
-
-  const tick = async () => {
-    try {
-      await channel.send(message);
-      session.count++;
-      if (limit !== null && session.count >= limit) {
-        clearInterval(session.interval);
-        spamSessions.delete(interaction.user.id);
-        try {
-          await interaction.followUp({
-            content: `🛑 Limit reached — sent **${session.count}** message${session.count !== 1 ? "s" : ""}.`,
-            ephemeral: true,
-          });
-        } catch { /* interaction expired */ }
-      }
-    } catch {
-      clearInterval(session.interval);
-      spamSessions.delete(interaction.user.id);
-    }
+  const session = {
+    interval: null as unknown as NodeJS.Timeout,
+    count: 0,
+    stopped: false,
   };
 
-  session.interval = setInterval(tick, intervalSec * 1000);
-  spamSessions.set(interaction.user.id, session);
+  // For 0ms delay we use a recursive loop instead of setInterval so it runs
+  // as fast as Discord allows without queuing up thousands of timers.
+  if (delayMs === 0) {
+    const loop = async () => {
+      while (!session.stopped) {
+        try {
+          await channel.send(message);
+          session.count++;
+        } catch {
+          session.stopped = true;
+          spamSessions.delete(interaction.user.id);
+          break;
+        }
+      }
+    };
+    // Store a dummy interval so stop() can flip the flag
+    session.interval = setInterval(() => {}, 2_147_483_647);
+    spamSessions.set(interaction.user.id, session);
+    loop(); // fire and forget
+  } else {
+    session.interval = setInterval(async () => {
+      if (session.stopped) return;
+      try {
+        await channel.send(message);
+        session.count++;
+      } catch {
+        session.stopped = true;
+        clearInterval(session.interval);
+        spamSessions.delete(interaction.user.id);
+      }
+    }, delayMs);
+    spamSessions.set(interaction.user.id, session);
+  }
 
-  const limitStr = limit ? ` (stops after **${limit}** messages)` : "";
+  const delayStr = delaySec === 0 ? "as fast as possible" : `every **${delaySec}s**`;
   await interaction.reply({
-    content:
-      `✅ Spam started!\n` +
-      `📨 Sending every **${intervalSec}s**${limitStr}\n` +
-      `🛑 Run \`/spam stop\` to stop.`,
+    content: `✅ Spamming ${delayStr} — run \`/spam stop\` to stop.`,
     ephemeral: true,
   });
 }
