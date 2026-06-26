@@ -8,6 +8,7 @@ import * as roll from "./commands/roll.js";
 import * as poll from "./commands/poll.js";
 import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
+import * as spam from "./commands/spam.js";
 
 interface Command {
   data: { name: string; toJSON(): unknown };
@@ -16,7 +17,7 @@ interface Command {
 
 const commands = new Collection<string, Command>();
 
-for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm]) {
+for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam]) {
   commands.set(cmd.data.name, cmd as Command);
 }
 
