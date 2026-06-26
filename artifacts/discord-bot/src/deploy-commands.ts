@@ -9,25 +9,30 @@ import * as poll from "./commands/poll.js";
 import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
 
-const commands = [ping, hello, serverinfo, userinfo, roll, poll, say, dm].map((cmd) =>
-  cmd.data.toJSON()
-);
-
 const rest = new REST().setToken(config.token);
 
-console.log(`🚀 Registering ${commands.length} slash commands to guild ${config.guildId}...`);
+const allCommands = [ping, hello, serverinfo, userinfo, roll, poll, say, dm];
+const globalCommands = [say, dm];
 
-try {
-  const data = await rest.put(
-    Routes.applicationGuildCommands(config.clientId, config.guildId),
-    { body: commands }
-  ) as unknown[];
+// --- Guild commands (instant, all commands) ---
+console.log(`\n🏠 Registering ${allCommands.length} guild commands (instant)...`);
+const guildData = await rest.put(
+  Routes.applicationGuildCommands(config.clientId, config.guildId),
+  { body: allCommands.map((c) => c.data.toJSON()) }
+) as unknown[];
+console.log(`✅ ${guildData.length} guild commands registered.`);
 
-  console.log(`✅ Successfully registered ${data.length} application commands.`);
-  for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm]) {
-    console.log(`  /${cmd.data.name} — ${(cmd.data as { description: string }).description}`);
-  }
-} catch (err) {
-  console.error("❌ Failed to register commands:", err);
-  process.exit(1);
+// --- Global commands (DM-enabled, propagates within ~1 hour) ---
+console.log(`\n🌐 Registering ${globalCommands.length} global commands for DM access...`);
+const globalData = await rest.put(
+  Routes.applicationCommands(config.clientId),
+  { body: globalCommands.map((c) => c.data.toJSON()) }
+) as unknown[];
+console.log(`✅ ${globalData.length} global commands registered (active in DMs within ~1 hour).`);
+
+console.log("\n📋 Command list:");
+for (const cmd of allCommands) {
+  const isGlobal = globalCommands.includes(cmd as typeof say);
+  const tag = isGlobal ? "guild + global" : "guild only";
+  console.log(`  /${cmd.data.name} [${tag}] — ${(cmd.data as { description: string }).description}`);
 }
