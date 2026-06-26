@@ -77,25 +77,15 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const ch = interaction.channel as any;
   const canChannelSend = ch && typeof ch.send === "function";
 
-  // Track current send strategy — starts as channel.send or followUp,
-  // automatically falls back to bot-DM when the interaction token expires (15 min).
-  let useFollowUp = !canChannelSend;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let fallbackDm: any = null;
-
+  // Send strategy:
+  // - If channel is accessible (guild / bot-DM): use channel.send() — unlimited, no expiry
+  // - Otherwise (user-to-user DM via UserInstall): use interaction.followUp()
+  //   followUp errors (rate limit, token expiry) are silently skipped — no fallback to bot-DM
   const sendMsg = async () => {
-    if (!useFollowUp) {
+    if (canChannelSend) {
       await ch.send(message);
-      return;
-    }
-    try {
+    } else {
       await interaction.followUp({ content: message, ephemeral: false });
-    } catch {
-      // Interaction token expired — switch to bot-DM fallback forever
-      if (!fallbackDm) {
-        fallbackDm = await interaction.user.createDM();
-      }
-      await fallbackDm.send(message);
     }
   };
 
@@ -107,12 +97,14 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       await sendMsg();
       session.count++;
     } catch (err) {
-      if (isFatal(err)) {
+      // Only stop the session on fatal errors when using channel.send().
+      // followUp errors (token expiry, rate limits) are always silently skipped.
+      if (canChannelSend && isFatal(err)) {
         session.stopped = true;
         clearInterval(session.interval);
         spamSessions.delete(interaction.user.id);
       }
-      // rate limits and transient errors — skip, try next tick
+      // all other errors — skip this tick, try next
     }
   };
 
