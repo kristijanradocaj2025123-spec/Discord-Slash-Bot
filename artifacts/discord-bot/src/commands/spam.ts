@@ -64,15 +64,23 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     return;
   }
 
-  const channel = interaction.channel as SendableChannel | null;
-  if (!channel || typeof channel.send !== "function") {
-    await interaction.reply({ content: "❌ Can't send messages in this channel.", ephemeral: true });
-    return;
-  }
-
   const message = interaction.options.getString("message", true);
   const delaySec = interaction.options.getNumber("delay") ?? 1;
   const delayMs = Math.max(0, Math.round(delaySec * 1000));
+
+  // In a guild, use the current channel. Outside a guild (DM via UserInstall),
+  // fall back to the bot's own DM with the user — the bot always has access there.
+  let channel: SendableChannel;
+  if (interaction.inGuild() && interaction.channel && typeof (interaction.channel as SendableChannel).send === "function") {
+    channel = interaction.channel as SendableChannel;
+  } else {
+    try {
+      channel = await interaction.user.createDM();
+    } catch {
+      await interaction.reply({ content: "❌ Couldn't open a DM channel with you.", ephemeral: true });
+      return;
+    }
+  }
 
   const session = {
     interval: null as unknown as NodeJS.Timeout,
