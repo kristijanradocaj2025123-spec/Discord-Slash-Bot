@@ -21,6 +21,7 @@ import * as dm from "./commands/dm.js";
 import * as spam from "./commands/spam.js";
 import * as tCmd from "./commands/t.js";
 import * as translateMenu from "./commands/translate-menu.js";
+import * as purge from "./commands/purge.js";
 import { dmSpamMessages } from "./dm-spam-messages.js";
 import { dmSayMessages } from "./dm-say-messages.js";
 
@@ -31,7 +32,7 @@ interface Command {
 
 const commands = new Collection<string, Command>();
 
-for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, tCmd, translateMenu]) {
+for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, tCmd, translateMenu, purge]) {
   commands.set(cmd.data.name, cmd as Command);
 }
 
