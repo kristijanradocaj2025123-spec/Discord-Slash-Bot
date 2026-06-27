@@ -20,6 +20,7 @@ import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
 import * as spam from "./commands/spam.js";
 import * as tCmd from "./commands/t.js";
+import * as translateMenu from "./commands/translate-menu.js";
 import { dmSpamMessages } from "./dm-spam-messages.js";
 import { dmSayMessages } from "./dm-say-messages.js";
 
@@ -30,7 +31,7 @@ interface Command {
 
 const commands = new Collection<string, Command>();
 
-for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, tCmd]) {
+for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, tCmd, translateMenu]) {
   commands.set(cmd.data.name, cmd as Command);
 }
 
@@ -119,8 +120,8 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
     return;
   }
 
-  // ── Slash commands ─────────────────────────────────────────────────────────
-  if (!interaction.isChatInputCommand()) return;
+  // ── Slash + context menu commands ─────────────────────────────────────────
+  if (!interaction.isChatInputCommand() && !interaction.isMessageContextMenuCommand()) return;
 
   const command = commands.get(interaction.commandName);
   if (!command) {

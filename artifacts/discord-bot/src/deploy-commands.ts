@@ -10,10 +10,11 @@ import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
 import * as spam from "./commands/spam.js";
 import * as t from "./commands/t.js";
+import * as translateMenu from "./commands/translate-menu.js";
 
 const rest = new REST().setToken(config.token);
 
-const allCommands = [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, t];
+const allCommands = [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, t, translateMenu];
 
 // Register all commands globally with UserInstall support so they work
 // in any server, any DM, and group chats — wherever the user is.
