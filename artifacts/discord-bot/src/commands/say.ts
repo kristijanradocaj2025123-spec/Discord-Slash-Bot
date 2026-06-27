@@ -22,17 +22,11 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const canChannelSend = ch && typeof ch.send === "function";
 
   if (canChannelSend) {
-    try {
-      await ch.send(message);
-      await interaction.reply({ content: "✅ Poslano!", ephemeral: true });
-    } catch {
-      // channel.send failed (e.g. no perms) — fall through to followUp
-      await interaction.followUp({ content: message, ephemeral: false });
-      await interaction.reply({ content: "✅ Poslano!", ephemeral: true });
-    }
+    // Guild channel / bot-DM: send as a standalone message (no reply appearance)
+    await ch.send(message);
+    await interaction.reply({ content: "✅", ephemeral: true });
   } else {
-    // user-to-user DM or inaccessible channel — use followUp (visible to everyone)
-    await interaction.reply({ content: "✅ Poslano!", ephemeral: true });
-    await interaction.followUp({ content: message, ephemeral: false });
+    // User-to-user DM: the reply itself IS the message — sent directly, no extra reply
+    await interaction.reply({ content: message, ephemeral: false });
   }
 }

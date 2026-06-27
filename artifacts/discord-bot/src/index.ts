@@ -52,9 +52,18 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
     // deferUpdate: acknowledge the click silently (no new message created)
     await interaction.deferUpdate();
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const btnCh = interaction.channel as any;
+    const canSend = btnCh && typeof btnCh.send === "function";
+
     for (let i = 0; i < 5; i++) {
       try {
-        await interaction.followUp({ content: message, ephemeral: false });
+        if (canSend) {
+          // Standalone message — no reply appearance
+          await btnCh.send(message);
+        } else {
+          await interaction.followUp({ content: message, ephemeral: false });
+        }
       } catch {
         // rate limit or token issue — skip
       }
