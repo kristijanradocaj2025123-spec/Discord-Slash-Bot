@@ -49,8 +49,8 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
       return;
     }
 
-    // Defer ephemeral so we can send public followUps first
-    await interaction.deferReply({ ephemeral: true });
+    // deferUpdate: acknowledge the click silently (no new message created)
+    await interaction.deferUpdate();
 
     for (let i = 0; i < 5; i++) {
       try {
@@ -66,8 +66,9 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
       .setStyle(ButtonStyle.Primary);
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(btn);
 
+    // Edit the original button message in-place (no new reply)
     await interaction.editReply({
-      content: "✅ Poslano 5! Klikni opet za sljedećih 5.",
+      content: "📬 Klikni opet za sljedećih 5!",
       components: [row],
     });
     return;
