@@ -19,6 +19,7 @@ import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
 import * as spam from "./commands/spam.js";
 import { dmSpamMessages } from "./dm-spam-messages.js";
+import { dmSayMessages } from "./dm-say-messages.js";
 
 interface Command {
   data: { name: string; toJSON(): unknown };
@@ -41,6 +42,34 @@ client.once(Events.ClientReady, (c) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction: Interaction) => {
+  // ── Button: DM say (1 message per click) ─────────────────────────────────
+  if (interaction.isButton() && interaction.customId === "dm_say_1") {
+    const message = dmSayMessages.get(interaction.user.id);
+    if (!message) {
+      await interaction.reply({ content: "❌ Sesija istekla — pokušaj /say ponovo.", ephemeral: true });
+      return;
+    }
+    await interaction.deferUpdate();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sayCh = interaction.channel as any;
+    try {
+      if (sayCh && typeof sayCh.send === "function") {
+        await sayCh.send(message);
+      } else {
+        await interaction.followUp({ content: message, ephemeral: false });
+      }
+    } catch {
+      await interaction.followUp({ content: message, ephemeral: false });
+    }
+    const btn = new ButtonBuilder()
+      .setCustomId("dm_say_1")
+      .setLabel("📨 Pošalji opet")
+      .setStyle(ButtonStyle.Primary);
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(btn);
+    await interaction.editReply({ content: "📬 Klikni za slanje!", components: [row] });
+    return;
+  }
+
   // ── Button: DM spam (5 messages per click) ────────────────────────────────
   if (interaction.isButton() && interaction.customId === "dm_spam_5") {
     const message = dmSpamMessages.get(interaction.user.id);

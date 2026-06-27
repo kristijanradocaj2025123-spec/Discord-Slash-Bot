@@ -3,7 +3,11 @@ import {
   ChatInputCommandInteraction,
   InteractionContextType,
   ApplicationIntegrationType,
+  ButtonBuilder,
+  ButtonStyle,
+  ActionRowBuilder,
 } from "discord.js";
+import { dmSayMessages } from "../dm-say-messages.js";
 
 export const data = new SlashCommandBuilder()
   .setName("say")
@@ -22,11 +26,21 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const canChannelSend = ch && typeof ch.send === "function";
 
   if (canChannelSend) {
-    // Guild channel / bot-DM: send as a standalone message (no reply appearance)
+    // Guild channel / bot-DM: standalone message, no interaction reply appearance
     await ch.send(message);
     await interaction.reply({ content: "✅", ephemeral: true });
   } else {
-    // User-to-user DM: the reply itself IS the message — sent directly, no extra reply
-    await interaction.reply({ content: message, ephemeral: false });
+    // User-to-user DM: show a button — each click sends 1 message
+    dmSayMessages.set(interaction.user.id, message);
+    const btn = new ButtonBuilder()
+      .setCustomId("dm_say_1")
+      .setLabel("📨 Pošalji poruku")
+      .setStyle(ButtonStyle.Primary);
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(btn);
+    await interaction.reply({
+      content: "📬 Klikni za slanje!",
+      components: [row],
+      ephemeral: true,
+    });
   }
 }
