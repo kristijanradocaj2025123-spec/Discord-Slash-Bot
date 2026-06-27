@@ -1,4 +1,13 @@
-import { Client, Collection, Events, GatewayIntentBits, Interaction } from "discord.js";
+import {
+  Client,
+  Collection,
+  Events,
+  GatewayIntentBits,
+  Interaction,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+} from "discord.js";
 import { config } from "./config.js";
 import * as ping from "./commands/ping.js";
 import * as hello from "./commands/hello.js";
@@ -9,6 +18,7 @@ import * as poll from "./commands/poll.js";
 import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
 import * as spam from "./commands/spam.js";
+import { dmSpamMessages } from "./dm-spam-messages.js";
 
 interface Command {
   data: { name: string; toJSON(): unknown };
@@ -31,6 +41,39 @@ client.once(Events.ClientReady, (c) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction: Interaction) => {
+  // ── Button: DM spam (5 messages per click) ────────────────────────────────
+  if (interaction.isButton() && interaction.customId === "dm_spam_5") {
+    const message = dmSpamMessages.get(interaction.user.id);
+    if (!message) {
+      await interaction.reply({ content: "❌ Sesija istekla — pokušaj /spam start ponovo.", ephemeral: true });
+      return;
+    }
+
+    // Defer ephemeral so we can send public followUps first
+    await interaction.deferReply({ ephemeral: true });
+
+    for (let i = 0; i < 5; i++) {
+      try {
+        await interaction.followUp({ content: message, ephemeral: false });
+      } catch {
+        // rate limit or token issue — skip
+      }
+    }
+
+    const btn = new ButtonBuilder()
+      .setCustomId("dm_spam_5")
+      .setLabel("📨 Pošalji još 5 poruka")
+      .setStyle(ButtonStyle.Primary);
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(btn);
+
+    await interaction.editReply({
+      content: "✅ Poslano 5! Klikni opet za sljedećih 5.",
+      components: [row],
+    });
+    return;
+  }
+
+  // ── Slash commands ─────────────────────────────────────────────────────────
   if (!interaction.isChatInputCommand()) return;
 
   const command = commands.get(interaction.commandName);

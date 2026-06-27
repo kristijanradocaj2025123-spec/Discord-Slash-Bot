@@ -4,19 +4,29 @@ import {
   InteractionContextType,
   ApplicationIntegrationType,
   DiscordAPIError,
+  ButtonBuilder,
+  ButtonStyle,
+  ActionRowBuilder,
 } from "discord.js";
 import { spamSessions } from "../spam-sessions.js";
+import { dmSpamMessages } from "../dm-spam-messages.js";
 
+// Only truly fatal: channel no longer exists. Permission errors are skipped, not fatal.
 const FATAL_CODES = new Set([
-  50001, // Missing access
-  50013, // Missing permissions
-  10003, // Unknown channel
-  50007, // Cannot send messages to this user
+  10003, // Unknown channel — deleted, pointless to retry
 ]);
 
 function isFatal(err: unknown): boolean {
   if (err instanceof DiscordAPIError) return FATAL_CODES.has(Number(err.code));
   return false;
+}
+
+function makeDmButton(label = "📨 Pošalji 5 poruka"): ActionRowBuilder<ButtonBuilder> {
+  const btn = new ButtonBuilder()
+    .setCustomId("dm_spam_5")
+    .setLabel(label)
+    .setStyle(ButtonStyle.Primary);
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(btn);
 }
 
 export const data = new SlashCommandBuilder()
@@ -77,41 +87,41 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   const ch = interaction.channel as any;
   const canChannelSend = ch && typeof ch.send === "function";
 
-  // Send strategy:
-  // - If channel is accessible (guild / bot-DM): use channel.send() — unlimited, no expiry
-  // - Otherwise (user-to-user DM via UserInstall): use interaction.followUp()
-  //   followUp errors (rate limit, token expiry) are silently skipped — no fallback to bot-DM
-  const sendMsg = async () => {
-    if (canChannelSend) {
-      await ch.send(message);
-    } else {
-      await interaction.followUp({ content: message, ephemeral: false });
-    }
-  };
+  // ── DM / no channel access → button mode ─────────────────────────────────
+  // Discord doesn't allow bots to send freely in user-to-user DMs.
+  // Workaround: each button click generates a fresh interaction token → 5 msgs.
+  if (!canChannelSend) {
+    dmSpamMessages.set(interaction.user.id, message);
+    await interaction.reply({
+      content: `📬 U ovom DM-u bot ne može slati slobodno — Discord blokira.\nKlikni gumb i svaki klik šalje **5 poruka** direktno ovdje!`,
+      components: [makeDmButton()],
+      ephemeral: true,
+    });
+    return;
+  }
 
+  // ── Channel mode → unlimited setInterval ─────────────────────────────────
   const session = { interval: null as unknown as NodeJS.Timeout, count: 0, stopped: false };
 
   const tick = async () => {
     if (session.stopped) return;
     try {
-      await sendMsg();
+      await ch.send(message);
       session.count++;
     } catch (err) {
-      // Only stop the session on fatal errors when using channel.send().
-      // followUp errors (token expiry, rate limits) are always silently skipped.
-      if (canChannelSend && isFatal(err)) {
+      if (isFatal(err)) {
         session.stopped = true;
         clearInterval(session.interval);
         spamSessions.delete(interaction.user.id);
       }
-      // all other errors — skip this tick, try next
+      // permission errors, rate limits → skip tick, keep going
     }
   };
 
   if (delayMs === 0) {
     const loop = async () => {
       while (!session.stopped) {
-        await tick();
+        await tick().catch(() => {});
       }
     };
     session.interval = setInterval(() => {}, 2_147_483_647);
@@ -128,3 +138,5 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     ephemeral: true,
   });
 }
+
+export { makeDmButton };
