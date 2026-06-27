@@ -7,6 +7,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  Message,
 } from "discord.js";
 import { config } from "./config.js";
 import * as ping from "./commands/ping.js";
@@ -18,6 +19,7 @@ import * as poll from "./commands/poll.js";
 import * as say from "./commands/say.js";
 import * as dm from "./commands/dm.js";
 import * as spam from "./commands/spam.js";
+import * as tCmd from "./commands/t.js";
 import { dmSpamMessages } from "./dm-spam-messages.js";
 import { dmSayMessages } from "./dm-say-messages.js";
 
@@ -28,12 +30,17 @@ interface Command {
 
 const commands = new Collection<string, Command>();
 
-for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam]) {
+for (const cmd of [ping, hello, serverinfo, userinfo, roll, poll, say, dm, spam, tCmd]) {
   commands.set(cmd.data.name, cmd as Command);
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.DirectMessages,
+  ],
 });
 
 client.once(Events.ClientReady, (c) => {
@@ -132,6 +139,31 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
     } else {
       await interaction.reply(msg);
     }
+  }
+});
+
+// ── Prefix command: ,t <text> [--to <lang>] ────────────────────────────────
+client.on(Events.MessageCreate, async (message: Message) => {
+  if (message.author.bot) return;
+  if (!message.content.startsWith(",t ")) return;
+
+  const body = message.content.slice(3).trim();
+  if (!body) return;
+
+  let to = "en";
+  let text = body;
+
+  const toMatch = body.match(/\s--to\s+(\S+)$/i);
+  if (toMatch) {
+    to = toMatch[1].toLowerCase();
+    text = body.slice(0, toMatch.index).trim();
+  }
+
+  try {
+    const translated = await tCmd.translate(text, to);
+    await message.reply(`🌍 ${translated}`);
+  } catch {
+    await message.reply("❌ Prijevod nije uspio.");
   }
 });
 
