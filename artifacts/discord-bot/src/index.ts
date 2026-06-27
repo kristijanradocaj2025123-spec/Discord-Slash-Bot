@@ -145,18 +145,39 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
 // ── Prefix command: ,t <text> [--to <lang>] ────────────────────────────────
 client.on(Events.MessageCreate, async (message: Message) => {
   if (message.author.bot) return;
-  if (!message.content.startsWith(",t ")) return;
+  const content = message.content.trim();
+  // Trigger on ",t" alone or ",t text..."
+  if (content !== ",t" && !content.startsWith(",t ")) return;
 
-  const body = message.content.slice(3).trim();
-  if (!body) return;
+  const body = content.slice(2).trim(); // everything after ",t"
 
-  let to = "en";
+  // Parse optional --to <lang> at the end
+  let to = "hr"; // default: Croatian
   let text = body;
-
   const toMatch = body.match(/\s--to\s+(\S+)$/i);
   if (toMatch) {
     to = toMatch[1].toLowerCase();
     text = body.slice(0, toMatch.index).trim();
+  }
+
+  // If no text provided, try to translate the replied-to message
+  if (!text) {
+    const ref = message.reference;
+    if (!ref?.messageId) {
+      await message.reply("❌ Nema teksta — ili napiši `,t tekst` ili replayaj na poruku pa napiši `,t`");
+      return;
+    }
+    try {
+      const original = await message.channel.messages.fetch(ref.messageId);
+      text = original.content;
+    } catch {
+      await message.reply("❌ Nije se moglo dohvatiti originalna poruka.");
+      return;
+    }
+    if (!text) {
+      await message.reply("❌ Originalna poruka nema teksta.");
+      return;
+    }
   }
 
   try {
